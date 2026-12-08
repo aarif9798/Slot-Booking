@@ -51,9 +51,15 @@
   #bookForm.locked{opacity:.5;pointer-events:none}
   .durbox{display:flex;flex-direction:column;min-width:170px}
   .durbox label{margin:0 0 4px;font-size:12px;color:#555}
-  .winbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
-  .winbar .st{font-size:15px}.winbar .st b{font-variant-numeric:tabular-nums}
+  .winbar{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px}
+  .winbar .st{font-size:15px;padding-bottom:8px}.winbar .st b{font-variant-numeric:tabular-nums}
+  .tctl{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
+  .tfield{display:flex;flex-direction:column}
+  .tfield label{margin:0 0 4px;font-size:12px;color:#555}
+  .tfield input{width:90px}
+  .tctl .btn{margin:0;padding:10px 20px}
   .btn.go{background:var(--ok)}.btn.go:hover{background:#16603a}
+  .btn.stop{background:#fff;color:var(--er);border:1px solid var(--er)}
   table{width:100%;border-collapse:collapse;font-size:13px}
   th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #e5e2ec} th{background:#f1eef7}
   .tw{overflow-x:auto}
@@ -67,12 +73,20 @@
   .nosel .col-cb{display:none}
   .bkbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px}
   .bkbar h2{margin:0}
-  .bkact{display:flex;align-items:center;gap:14px}
+  .bkact{display:flex;align-items:center;gap:12px}
   .selall{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;cursor:pointer}
   .selall input,.bk-cb{width:16px;height:16px;padding:0;accent-color:var(--p);cursor:pointer}
-  #delSel{padding:8px 16px;margin:0}
-  #delSel:disabled{opacity:.4;cursor:not-allowed}
+  #delSel,#expSel,#cancelSel{padding:8px 16px;margin:0}
+  #delSel:disabled,#expSel:disabled{opacity:.4;cursor:not-allowed}
   #delSel:not(:disabled){background:var(--er);color:#fff}
+  #expSel{background:#fff;color:var(--p);border:1px solid var(--p)}
+  #expSel.active:not(:disabled){background:var(--p);color:#fff}
+  .filters{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .ffield{display:flex;flex-direction:column}
+  .ffield label{margin:0 0 4px;font-size:12px;color:#555}
+  .ffield select{min-width:150px;padding:7px 10px}
+  #fClear{margin:0;padding:8px 16px}
+  .fcount{font-size:13px;color:#555;padding-bottom:9px;margin-left:auto}
   @media(max-width:600px){.grid3{grid-template-columns:1fr}}
 </style>
 </head>
@@ -99,15 +113,19 @@
       <input id="learner" type="text" required>
       <label for="name">Name*</label>
       <input id="name" type="text" required>
+      <label for="mobile">Mobile No*</label>
+      <input id="mobile" type="tel" inputmode="tel" placeholder="e.g. +971501234567" pattern="\+?[0-9\s\-()]{7,20}" title="Enter a valid mobile number" required>
       <label for="email">Email*</label>
       <input id="email" type="email" required>
+      <label for="course">Course*</label>
+      <select id="course" required><option value="">Select course</option></select>
 
       <label>Date*</label>
       <div class="cal">
         <div class="calhead"><button type="button" id="prev">&#8249;</button><span id="calTitle"></span><button type="button" id="next">&#8250;</button></div>
         <div class="calgrid" id="calGrid"></div>
       </div>
-      <div class="picked" id="picked">Highlighted dates are available.</div>
+      <div class="picked" id="picked">Select a course to see available dates.</div>
 
       <label for="time">Joining India time*</label>
       <select id="time" required disabled><option value="">Select a date first</option></select>
@@ -130,12 +148,14 @@
 
   <div id="adminBody" hidden>
     <div class="card">
-      <h2>Booking timer (24 hrs)</h2>
+      <h2>Booking timer</h2>
       <div class="winbar">
         <div class="st" id="winStatus">Loading...</div>
-        <div>
-          <button class="btn go" id="startTimer" type="button" style="margin:0">Start 24 hrs</button>
-          <button class="btn del" id="stopTimer" type="button" style="margin-left:8px;padding:11px 20px">Stop</button>
+        <div class="tctl">
+          <div class="tfield"><label for="tHours">Hours</label><input id="tHours" type="number" min="0" max="720" step="1" value="3"></div>
+          <div class="tfield"><label for="tMins">Minutes</label><input id="tMins" type="number" min="0" max="59" step="1" value="0"></div>
+          <button class="btn go" id="startTimer" type="button">Start</button>
+          <button class="btn stop" id="stopTimer" type="button">Stop</button>
         </div>
       </div>
       <div class="msg" id="winMsg"></div>
@@ -154,7 +174,9 @@
           </select>
         </div>
       </div>
-      <div id="rows"></div>
+      <label for="admCourse" style="margin-top:4px">Course*</label>
+      <select id="admCourse"><option value="">Select course</option></select>
+      <div id="rows" style="margin-top:4px"></div>
       <hr>
       <button class="btn sec" id="addRow" type="button" style="margin-right:8px">Add new date</button>
       <button class="btn" id="saveRows" type="button">Save availability</button>
@@ -164,7 +186,8 @@
 
     <div class="card">
       <h2>Available dates</h2>
-      <div class="tw"><table><thead><tr><th>Date</th><th>From</th><th>To</th><th>Slot</th><th></th></tr></thead><tbody id="avBody"></tbody></table></div>
+      <div class="tw"><table><thead><tr><th>Course</th><th>Date</th><th>From</th><th>To</th><th>Slot</th><th></th></tr></thead><tbody id="avBody"></tbody></table></div>
+      <div class="pager" id="avPager"></div>
     </div>
 
     <div class="card">
@@ -172,11 +195,26 @@
         <h2>Bookings</h2>
         <div class="bkact">
           <label class="selall" hidden><input type="checkbox" id="selAll"> Select all</label>
-          <button class="btn sec" id="cancelSel" type="button" hidden style="margin:0;padding:8px 16px">Cancel</button>
+          <button class="btn sec" id="cancelSel" type="button" hidden>Cancel</button>
+          <button class="btn sec" id="expSel" type="button">Export</button>
           <button class="btn del" id="delSel" type="button">Delete</button>
         </div>
       </div>
-      <div class="tw scroll nosel" id="bkWrap"><table><thead><tr><th class="col-cb" style="width:34px"></th><th>Learner No</th><th>Name</th><th>Email</th><th class="sortable" id="thDate" title="Sort by date">Date</th><th class="sortable" id="thTime" title="Sort by time">Time</th></tr></thead><tbody id="bkBody"></tbody></table></div>
+      <div class="filters">
+        <div class="ffield"><label for="fYear">Year</label><select id="fYear"><option value="">All years</option></select></div>
+        <div class="ffield"><label for="fMonth">Month</label>
+          <select id="fMonth">
+            <option value="">All months</option>
+            <option value="01">January</option><option value="02">February</option><option value="03">March</option>
+            <option value="04">April</option><option value="05">May</option><option value="06">June</option>
+            <option value="07">July</option><option value="08">August</option><option value="09">September</option>
+            <option value="10">October</option><option value="11">November</option><option value="12">December</option>
+          </select></div>
+        <div class="ffield"><label for="fCourse">Course</label><select id="fCourse"><option value="">All courses</option></select></div>
+        <button class="btn sec" id="fClear" type="button">Clear</button>
+        <span class="fcount" id="fCount"></span>
+      </div>
+      <div class="tw scroll nosel" id="bkWrap"><table><thead><tr><th class="col-cb" style="width:34px"></th><th>Course</th><th>Learner No</th><th>Name</th><th>Mobile No</th><th>Email</th><th class="sortable" id="thDate" title="Sort by date">Date</th><th class="sortable" id="thTime" title="Sort by time">Time</th></tr></thead><tbody id="bkBody"></tbody></table></div>
       <div class="pager" id="pager"></div>
     </div>
   </div>
@@ -203,6 +241,32 @@ async function getSlots() {
   const r = await fetch(API_URL + '?action=slots&_=' + Date.now());
   return r.json();
 }
+// fill a <select> with course names, keeping the current choice if it still exists
+function fillCourses(sel, list, firstLabel) {
+  const cur = sel.value;
+  sel.innerHTML = '';
+  const empty = !list || !list.length;
+  const o0 = document.createElement('option'); o0.value = '';
+  o0.textContent = !empty ? firstLabel
+    : list === undefined ? 'Server not updated: redeploy Code.gs (New version)'
+    : 'No courses found: add them in Zoom sheet, column D';
+  sel.appendChild(o0);
+  (list || []).forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o); });
+  sel.value = (list || []).indexOf(cur) >= 0 ? cur : '';
+}
+// 1, 2, 3 ... page buttons
+function drawPager(el, total, current, go) {
+  el.innerHTML = '';
+  const pages = Math.max(1, Math.ceil(total / PER));
+  if (pages < 2) return;
+  for (let i = 1; i <= pages; i++) {
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = i;
+    if (i === current) x.className = 'on';
+    x.onclick = () => go(i);
+    el.appendChild(x);
+  }
+}
+const PER = 10;
 
 /* ---------- routing ---------- */
 function route() {
@@ -213,9 +277,9 @@ function route() {
 window.addEventListener('hashchange', route); route();
 
 /* ================= CANDIDATE ================= */
-let byDate = {}, view = new Date(), selDate = '';
+let byCourse = {}, byDate = {}, view = new Date(), selDate = '';
 
-/* ---------- 24-hour booking timer ---------- */
+/* ---------- booking timer ---------- */
 let winEnd = 0, skew = 0, tick = null;   // skew = server time - browser time
 const hms = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); };
 function setWindow(w) {
@@ -230,7 +294,7 @@ function paintTimer() {
   const box = $('timerBox'), form = $('bookForm');
   box.hidden = false;
   box.classList.toggle('off', !open);
-  box.classList.toggle('warn', open && left < 3600000);
+  box.classList.toggle('warn', open && left < 600000);
   $('timerLabel').textContent = open ? 'Booking closes in' : '';
   $('timerVal').textContent = open ? hms(left) : 'Booking closed';
   form.classList.toggle('locked', !open);
@@ -239,7 +303,28 @@ function paintTimer() {
   // admin status line
   const st = $('winStatus');
   if (st) st.innerHTML = open ? 'Booking is <b style="color:var(--ok)">OPEN</b> &middot; closes in <b>' + hms(left) + '</b>'
-                              : 'Booking is <b style="color:var(--er)">CLOSED</b>' + (winEnd ? ' (24 hrs finished)' : ' (timer not started)');
+                              : 'Booking is <b style="color:var(--er)">CLOSED</b>' + (winEnd ? ' (time finished)' : ' (timer not started)');
+}
+
+function pickedText() {
+  const course = $('course').value;
+  if (!course) return 'Select a course to see available dates.';
+  if (!Object.keys(byDate).length) return 'No dates available for this course right now.';
+  return selDate ? 'Selected: ' + fmtDate(selDate) : 'Highlighted dates are available.';
+}
+function fillTimes(keep) {
+  const sel = $('time');
+  if (!selDate || !byDate[selDate]) {
+    sel.innerHTML = '<option value="">Select a date first</option>'; sel.disabled = true; return;
+  }
+  sel.innerHTML = '<option value="">Select joining time</option>' +
+    byDate[selDate].map(s => `<option value="${s.value}">${s.label}</option>`).join('');
+  sel.disabled = false;
+  if (keep && byDate[selDate].some(s => s.value === keep)) sel.value = keep;
+}
+function firstMonth() {
+  const keys = Object.keys(byDate).sort();
+  if (keys.length) { const f = new Date(keys[0] + 'T00:00'); view = new Date(f.getFullYear(), f.getMonth(), 1); }
 }
 
 async function loadSlots() {
@@ -247,15 +332,28 @@ async function loadSlots() {
     const res = await getSlots();
     if (!res.ok) throw new Error(res.error);
     setWindow(res.win);
-    byDate = {}; res.days.forEach(d => byDate[d.date] = d.slots);
-    const keys = Object.keys(byDate).sort();
-    if (keys.length) { const f = new Date(keys[0] + 'T00:00'); view = new Date(f.getFullYear(), f.getMonth(), 1); }
-    else { $('picked').textContent = 'No dates available right now. Please check back later.'; }
+    fillCourses($('course'), res.courses, 'Select course');
+    byCourse = {};
+    res.days.forEach(d => { (byCourse[d.course] = byCourse[d.course] || {})[d.date] = d.slots; });
+    byDate = byCourse[$('course').value] || {};
+    const keep = $('time').value;
+    if (selDate && !byDate[selDate]) selDate = '';
+    fillTimes(keep);
+    if (!selDate) firstMonth();
+    $('picked').textContent = pickedText();
     renderCal();
   } catch (e) {
     $('picked').textContent = 'Could not load dates. Check API_URL / deployment.';
   }
 }
+
+$('course').addEventListener('change', () => {
+  byDate = byCourse[$('course').value] || {};
+  selDate = ''; fillTimes('');
+  firstMonth();
+  $('picked').textContent = pickedText();
+  renderCal();
+});
 
 function renderCal() {
   const y = view.getFullYear(), m = view.getMonth();
@@ -274,25 +372,26 @@ $('next').onclick = () => { view = new Date(view.getFullYear(), view.getMonth() 
 $('calGrid').addEventListener('click', e => {
   const b = e.target.closest('.day.avail'); if (!b) return;
   selDate = b.dataset.d; renderCal();
-  $('picked').textContent = 'Selected: ' + fmtDate(selDate);
-  const sel = $('time');
-  sel.innerHTML = '<option value="">Select joining time</option>' +
-    byDate[selDate].map(s => `<option value="${s.value}">${s.label}</option>`).join('');
-  sel.disabled = false;
+  $('picked').textContent = pickedText();
+  fillTimes('');
 });
 
 $('bookForm').addEventListener('submit', async e => {
   e.preventDefault();
   const msg = $('bookMsg'); clear(msg);
+  if (!$('course').value) return show(msg, 'er', 'Please select a course.');
   if (!selDate) return show(msg, 'er', 'Please select a date.');
   if (!$('time').value) return show(msg, 'er', 'Please select a joining time.');
   $('bookBtn').disabled = true;
+  const when = fmtDate(selDate), at = fmt12($('time').value);
   try {
-    const res = await api({ action: 'book', learner: $('learner').value, name: $('name').value, email: $('email').value, date: selDate, time: $('time').value });
+    const res = await api({
+      action: 'book', learner: $('learner').value, name: $('name').value, mobile: $('mobile').value,
+      email: $('email').value, course: $('course').value, date: selDate, time: $('time').value
+    });
     if (res.ok) {
-      show(msg, 'ok', `Booked! ${fmtDate(selDate)} at ${fmt12($('time').value)}. ${res.mailed === true ? 'A confirmation email has been sent to you.' : res.mailed === false ? 'Note: the confirmation email could not be sent, please contact the admin.' : 'A calendar invite is sent to your email.'}`);
-      $('bookForm').reset(); selDate = ''; $('time').innerHTML = '<option value="">Select a date first</option>'; $('time').disabled = true;
-      $('picked').textContent = 'Highlighted dates are available.';
+      show(msg, 'ok', `Booked! ${when} at ${at}. ${res.mailed === true ? 'A confirmation email has been sent to you.' : res.mailed === false ? 'Note: the confirmation email could not be sent, please contact the admin.' : ''}`);
+      $('bookForm').reset(); selDate = ''; byDate = {}; fillTimes('');
     } else show(msg, 'er', res.error || 'Booking failed.');
   } catch (err) { show(msg, 'er', 'Network error. Please try again.'); }
   $('bookBtn').disabled = false;
@@ -318,39 +417,105 @@ function addRow(d = '', s = '', e = '') {
 $('addRow').onclick = () => addRow();
 
 let bookingsAll = [], page = 1, editId = '';
-const PER = 10;
+let availAll = [], avPage = 1;
 const sel = new Set();
-let selMode = false;   // checkboxes + Select all stay hidden until Delete is clicked
+let selMode = '';   // '' | 'delete' | 'export' : checkboxes stay hidden until Delete or Export is clicked
 
 function updateSel() {
   $('selAll').parentElement.hidden = !selMode;
   $('cancelSel').hidden = !selMode;
   $('bkWrap').classList.toggle('nosel', !selMode);
-  $('delSel').disabled = selMode && sel.size === 0;
-  $('delSel').textContent = selMode && sel.size ? `Delete (${sel.size})` : 'Delete';
-  $('selAll').checked = bookingsAll.length > 0 && sel.size === bookingsAll.length;
+  $('delSel').hidden = selMode === 'export';
+  $('expSel').hidden = selMode === 'delete';
+  $('delSel').disabled = selMode === 'delete' && sel.size === 0;
+  $('expSel').disabled = selMode === 'export' && sel.size === 0;
+  $('expSel').classList.toggle('active', selMode === 'export');
+  $('delSel').textContent = selMode === 'delete' && sel.size ? `Delete (${sel.size})` : 'Delete';
+  $('expSel').textContent = selMode === 'export' && sel.size ? `Export (${sel.size})` : 'Export';
+  const fl = bkFiltered();
+  $('selAll').checked = fl.length > 0 && fl.every(b => sel.has(b.id));
 }
-$('cancelSel').onclick = () => { sel.clear(); selMode = false; renderBookings(); };
+function leaveSel() { sel.clear(); selMode = ''; renderBookings(); }
+$('cancelSel').onclick = leaveSel;
 $('selAll').onchange = e => {
   sel.clear();
-  if (e.target.checked) bookingsAll.forEach(b => sel.add(b.id));
+  if (e.target.checked) bkFiltered().forEach(b => sel.add(b.id));   // only the rows the filter shows
   renderBookings();
 };
 $('delSel').onclick = async () => {
-  if (!selMode) { selMode = true; updateSel(); return; }   // 1st click: show checkboxes
+  if (!selMode) { selMode = 'delete'; updateSel(); return; }   // 1st click: show checkboxes
   if (!sel.size) return;
   if (!confirm(`Delete ${sel.size} booking(s)? They will be removed from the Google Sheet and Calendar.`)) return;
   $('delSel').disabled = true;
   const res = await api({ action: 'adminDeleteBookings', password: adminPw, ids: [...sel] });
-  if (res.ok) { sel.clear(); selMode = false; await loadAdmin(); loadSlots(); }
+  if (res.ok) { sel.clear(); selMode = ''; await loadAdmin(); loadSlots(); }
   else alert(res.error || 'Delete failed');
   updateSel();
 };
 
+/* ---- export selected bookings as a CSV file (opens in Excel) ---- */
+const csvField = s => '"' + String(s).replace(/"/g, '""') + '"';
+const csvText = s => csvField('="' + String(s).replace(/"/g, '""') + '"');          // keeps leading zeros / "+" in Excel
+const csvSafe = s => csvField(/^[=+\-@]/.test(String(s)) ? "'" + s : s);            // blocks formula injection
+function exportCsv(list) {
+  const head = ['Course', 'Learner No', 'Name', 'Mobile No', 'Email', 'Date', 'Time', 'Booked at'];
+  const lines = [head.map(csvField).join(',')];
+  list.forEach(b => lines.push([
+    csvSafe(b.course || ''), csvText(b.learner), csvSafe(b.name), csvText(b.mobile || ''), csvSafe(b.email),
+    csvField(b.date), csvField(fmt12(b.time)), csvField(b.ts || '')
+  ].join(',')));
+  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'bookings_' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('expSel').onclick = () => {
+  if (!selMode) { selMode = 'export'; updateSel(); return; }   // 1st click: show checkboxes
+  if (!sel.size) return;
+  exportCsv(sortedBk().filter(b => sel.has(b.id)));
+  leaveSel();
+};
+
+/* ---- filters: year / month (of the session date) / course ---- */
+let fYear = '', fMonth = '', fCourse = '';
+function bkFiltered() {
+  return bookingsAll.filter(b =>
+    (!fYear || b.date.slice(0, 4) === fYear) &&
+    (!fMonth || b.date.slice(5, 7) === fMonth) &&
+    (!fCourse || (fCourse === '__none' ? !b.course : b.course === fCourse)));
+}
+function setOpts(el, pairs, allLabel) {
+  const cur = el.value;
+  el.innerHTML = '';
+  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = allLabel; el.appendChild(o0);
+  pairs.forEach(p => { const o = document.createElement('option'); o.value = p[0]; o.textContent = p[1]; el.appendChild(o); });
+  el.value = pairs.some(p => p[0] === cur) ? cur : '';
+}
+function fillFilters(courseList) {
+  const years = [...new Set(bookingsAll.map(b => b.date.slice(0, 4)))].sort().reverse();
+  setOpts($('fYear'), years.map(y => [y, y]), 'All years');
+  const names = [...new Set([...(courseList || []), ...bookingsAll.map(b => b.course).filter(Boolean)])];
+  const pairs = names.map(c => [c, c]);
+  if (bookingsAll.some(b => !b.course)) pairs.push(['__none', '(No course)']);
+  setOpts($('fCourse'), pairs, 'All courses');
+  fYear = $('fYear').value; fMonth = $('fMonth').value; fCourse = $('fCourse').value;
+}
+function applyFilter() {
+  fYear = $('fYear').value; fMonth = $('fMonth').value; fCourse = $('fCourse').value;
+  page = 1;
+  const ids = new Set(bkFiltered().map(b => b.id));            // never keep hidden rows selected
+  [...sel].forEach(i => { if (!ids.has(i)) sel.delete(i); });
+  renderBookings();
+}
+['fYear', 'fMonth', 'fCourse'].forEach(id => $(id).addEventListener('change', applyFilter));
+$('fClear').onclick = () => { $('fYear').value = ''; $('fMonth').value = ''; $('fCourse').value = ''; applyFilter(); };
+
 let sortBy = 'date', sortDir = 1;   // default: date order, then time order (earliest first)
 function sortedBk() {
   const key = b => sortBy === 'date' ? b.date + ' ' + b.time : b.time + ' ' + b.date;
-  return [...bookingsAll].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0) * sortDir);
+  return [...bkFiltered()].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0) * sortDir);
 }
 $('thDate').onclick = () => { sortDir = sortBy === 'date' ? -sortDir : 1; sortBy = 'date'; page = 1; renderBookings(); };
 $('thTime').onclick = () => { sortDir = sortBy === 'time' ? -sortDir : 1; sortBy = 'time'; page = 1; renderBookings(); };
@@ -360,9 +525,11 @@ function renderBookings() {
   $('thDate').textContent = 'Date' + arrow('date');
   $('thTime').textContent = 'Time' + arrow('time');
   const bk = $('bkBody'); bk.innerHTML = '';
-  const pages = Math.max(1, Math.ceil(bookingsAll.length / PER));
+  const fl = bkFiltered();
+  const pages = Math.max(1, Math.ceil(fl.length / PER));
   if (page > pages) page = pages;
-  if (!bookingsAll.length) bk.innerHTML = '<tr><td colspan="6">No bookings yet.</td></tr>';
+  if (!fl.length) bk.innerHTML = '<tr><td colspan="8">' + (bookingsAll.length ? 'No bookings match the filter.' : 'No bookings yet.') + '</td></tr>';
+  $('fCount').textContent = fl.length === bookingsAll.length ? bookingsAll.length + ' bookings' : `Showing ${fl.length} of ${bookingsAll.length}`;
   sortedBk().slice((page - 1) * PER, page * PER).forEach(b => {
     const tr = document.createElement('tr');
     const c0 = document.createElement('td'); c0.className = 'col-cb';
@@ -370,24 +537,38 @@ function renderBookings() {
     cb.type = 'checkbox'; cb.className = 'bk-cb'; cb.checked = sel.has(b.id);
     cb.onchange = () => { cb.checked ? sel.add(b.id) : sel.delete(b.id); updateSel(); };
     c0.appendChild(cb); tr.appendChild(c0);
-    [b.learner, b.name, b.email, fmtDate(b.date), fmt12(b.time)].forEach(t => {
+    [b.course || '-', b.learner, b.name, b.mobile || '-', b.email, fmtDate(b.date), fmt12(b.time)].forEach(t => {
       const c = document.createElement('td'); c.textContent = t; tr.appendChild(c);
     });
     bk.appendChild(tr);
   });
-  const pg = $('pager'); pg.innerHTML = '';
-  if (pages > 1) for (let i = 1; i <= pages; i++) {
-    const x = document.createElement('button'); x.textContent = i;
-    if (i === page) x.className = 'on';
-    x.onclick = () => { page = i; renderBookings(); };
-    pg.appendChild(x);
-  }
+  drawPager($('pager'), fl.length, page, i => { page = i; renderBookings(); });
   updateSel();
+}
+
+function renderAvail() {
+  const av = $('avBody'); av.innerHTML = '';
+  const td = t => { const c = document.createElement('td'); c.textContent = t; return c; };
+  const pages = Math.max(1, Math.ceil(availAll.length / PER));
+  if (avPage > pages) avPage = pages;
+  if (!availAll.length) av.innerHTML = '<tr><td colspan="6">No dates added yet.</td></tr>';
+  availAll.slice((avPage - 1) * PER, avPage * PER).forEach(a => {
+    const tr = document.createElement('tr');
+    tr.append(td(a.course || 'All courses'), td(fmtDate(a.date)), td(fmt12(a.start)), td(fmt12(a.end)), td((a.dur || 30) + ' min'));
+    const c = document.createElement('td'), b = document.createElement('button');
+    b.className = 'btn del'; b.textContent = 'Delete';
+    b.onclick = async () => { if (confirm('Delete this date?')) { await api({ action: 'adminDelete', password: adminPw, id: a.id }); loadAdmin(); } };
+    const eb = document.createElement('button');
+    eb.className = 'btn edit'; eb.textContent = 'Edit'; eb.onclick = () => startEdit(a);
+    c.append(eb, b); tr.appendChild(c); av.appendChild(tr);
+  });
+  drawPager($('avPager'), availAll.length, avPage, i => { avPage = i; renderAvail(); });
 }
 
 function startEdit(a) {
   editId = a.id; $('rows').innerHTML = ''; addRow(a.date, a.start, a.end);
   $('slotMin').value = String(a.dur || 30);
+  $('admCourse').value = a.course || '';
   $('addRow').hidden = true; $('cancelEdit').hidden = false;
   $('saveRows').textContent = 'Update date'; clear($('saveMsg'));
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -403,22 +584,9 @@ async function loadAdmin() {
   const res = await api({ action: 'adminList', password: adminPw });
   if (!res.ok) { show($('loginMsg'), 'er', res.error); return false; }
   setWindow(res.win);
-  const td = t => { const c = document.createElement('td'); c.textContent = t; return c; };
-
-  const av = $('avBody'); av.innerHTML = '';
-  if (!res.availability.length) av.innerHTML = '<tr><td colspan="4">No dates added yet.</td></tr>';
-  res.availability.forEach(a => {
-    const tr = document.createElement('tr');
-    tr.append(td(fmtDate(a.date)), td(fmt12(a.start)), td(fmt12(a.end)), td((a.dur || 30) + ' min'));
-    const c = document.createElement('td'), b = document.createElement('button');
-    b.className = 'btn del'; b.textContent = 'Delete';
-    b.onclick = async () => { if (confirm('Delete this date?')) { await api({ action: 'adminDelete', password: adminPw, id: a.id }); loadAdmin(); } };
-    const eb = document.createElement('button');
-    eb.className = 'btn edit'; eb.textContent = 'Edit'; eb.onclick = () => startEdit(a);
-    c.append(eb, b); tr.appendChild(c); av.appendChild(tr);
-  });
-
-  bookingsAll = res.bookings; renderBookings();
+  fillCourses($('admCourse'), res.courses, 'Select course');
+  availAll = res.availability; renderAvail();
+  bookingsAll = res.bookings; fillFilters(res.courses); renderBookings();
   return true;
 }
 
@@ -430,9 +598,11 @@ $('loginBtn').onclick = async () => {
   }
 };
 $('startTimer').onclick = async () => {
-  if (remaining() > 0 && !confirm('Timer is already running. Restart it for a fresh 24 hours?')) return;
-  const res = await api({ action: 'adminStartTimer', password: adminPw });
-  if (res.ok) { setWindow(res.win); show($('winMsg'), 'ok', '24-hour timer started. Candidates can book now.'); }
+  const h = Number($('tHours').value) || 0, m = Number($('tMins').value) || 0;
+  if (h < 0 || m < 0 || h * 60 + m <= 0) return show($('winMsg'), 'er', 'Enter the hours and/or minutes first.');
+  if (remaining() > 0 && !confirm('Timer is already running. Restart it with the new time?')) return;
+  const res = await api({ action: 'adminStartTimer', password: adminPw, hours: h, minutes: m });
+  if (res.ok) { setWindow(res.win); show($('winMsg'), 'ok', `Timer started for ${h} hr ${m} min. Candidates can book now.`); }
   else show($('winMsg'), 'er', res.error);
 };
 $('stopTimer').onclick = async () => {
@@ -445,8 +615,10 @@ $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').
 
 $('saveRows').onclick = async () => {
   const msg = $('saveMsg'); clear(msg);
+  const course = $('admCourse').value;
+  if (!course) return show(msg, 'er', 'Please select a course.');
   const rows = [...$('rows').children].map(r => ({
-    date: r.querySelector('.r-date').value, start: r.querySelector('.r-start').value, end: r.querySelector('.r-end').value,
+    course, date: r.querySelector('.r-date').value, start: r.querySelector('.r-start').value, end: r.querySelector('.r-end').value,
     dur: Number($('slotMin').value)
   }));
   for (let i = 0; i < rows.length; i++) {
